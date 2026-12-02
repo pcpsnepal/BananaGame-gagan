@@ -21,17 +21,23 @@ export const requireRole = (store, role) => async (req, reply) => {
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 const clean = (s) => String(s).replace(/[^\w.@-]/g, '?').slice(0, 20); // safe to store in the login history
 
-export function authRoutes(app, { store, limiter, ipLimiter }) {
+export function authRoutes(app, { store, limiter, ipLimiter, registerLimiter }) {
   const { users, save } = store;
   const identity = (req, key) => ({ user: key, name: users.get(key).name, avatar: store.avatarOf(key), role: store.roleOf(key), csrfToken: req.session.csrf });
 
   app.post('/api/register', async (req, reply) => {
-    const fields = validateRegistration(req.body);
+    // Every account costs a bcrypt hash and a stored record, so one address may only create so many (counts successes only).
+    if (registerLimiter.blocked(req.ip)) return reply.code(429).header('Retry-After', registerLimiter.retryAfterSec(req.ip)).send({ error: 'Too many accounts created from this address. Try again later.' });
+    const fields = validateRegistration(req.body ?? {});
     const key = String(req.body?.username ?? '').trim().toLowerCase();
     if (!fields.username && users.has(key)) fields.username = 'That username is taken';
     if (Object.keys(fields).length) return reply.code(Object.values(fields).includes('That username is taken') ? 409 : 400).send({ error: Object.values(fields)[0], fields });
     const { name, username, password } = req.body;
-    users.set(key, { username: username.trim(), name: name.trim(), hash: await bcrypt.hash(password, 10), role: 'player', avatar: DEFAULT_AVATAR });
+    const hash = await bcrypt.hash(password, 10);
+    // Hashing takes time, so someone else may have taken the name meanwhile. Check again with no await before the write.
+    if (users.has(key)) return reply.code(409).send({ error: 'That username is taken', fields: { username: 'That username is taken' } });
+    users.set(key, { username: username.trim(), name: name.trim(), hash, role: 'player', avatar: DEFAULT_AVATAR });
+    registerLimiter.fail(req.ip); // the limiter counts events: this is one more account
     save();
     await req.session.regenerate();
     req.session.user = key;
