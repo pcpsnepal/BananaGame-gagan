@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Cross-cutting security: CSRF defence, cross-site request blocking, response headers, login rate limiting.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 

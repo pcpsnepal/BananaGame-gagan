@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Game endpoints. The secret code stays in the server-side session; the browser never receives it until the code is over.
 import { DIFF, CODE_LENGTH, LIVES, HINTS, SKIPS, MAX_REVEALS } from '../config.js';
 import { requireLogin } from './auth.js';

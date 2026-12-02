@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 import { useCallback, useEffect, useState } from 'react';
 import Landing from './Landing.jsx';
 import { emit, on } from './events.js';

@@ -1,3 +1,5 @@
+// Written with help from an AI coding agent.
+// Third-party: Banana API by Marc Conrad, University of Bedfordshire (https://marcconrad.com/uob/banana/).
 // Client for the Banana API (https://marcconrad.com/uob/banana/doc.php): the only place that talks to it.
 // The game uses each puzzle's solution digit as part of the secret code. We use plain out=json (about 100 bytes),
 // so getDigits() only keeps each puzzle's image link. The player solves the puzzle from its picture, but the link must

@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Registration rules. The client repeats these for instant feedback; the server is the one that enforces them.
 export function validateRegistration({ name, username, password, confirm } = {}) {
   const e = {};

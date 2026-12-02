@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Admin-only endpoints. Every route checks the role on the server (403 for players, 401 for anonymous).
 import { requireRole } from './auth.js';
 

@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Game rules: Mastermind scoring, timing and what the browser is allowed to see. No HTTP in here.
 import { DIFF } from './config.js';
 

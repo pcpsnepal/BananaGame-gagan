@@ -122,4 +122,5 @@ Two-factor authentication, a daily challenge, a real database (JSON file instead
 
 - Banana API: Marc Conrad, University of Bedfordshire (https://marcconrad.com/uob/banana/). Quotes: ZenQuotes (https://zenquotes.io/), credited in the UI as their terms ask.
 - Libraries: Fastify, @fastify/cookie, @fastify/session, bcryptjs, React, Vite, Tailwind CSS (used per their docs).
-- Code was written with help from an LLM (Claude). Add your own notes here on what you wrote or changed yourself.
+- Code was written with help from an AI coding agent. Every source file says so in a comment on its first line.
+- What I wrote or changed myself: TODO (add your own notes here before you submit).

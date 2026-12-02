@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Virtual identity: registration, login (bcrypt + session cookie), logout, roles.
 import bcrypt from 'bcryptjs';
 import { validateRegistration } from '../validation.js';

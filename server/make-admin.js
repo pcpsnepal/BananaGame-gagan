@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Promote an existing account to admin. Run on the server: npm run make-admin -- <username>
 // Admin can only be granted here, offline. There is deliberately no web or registration path to it.
 import { createStore } from './store.js';

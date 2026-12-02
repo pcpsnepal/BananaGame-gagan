@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Run with: npm test  (node's built-in test runner, no browser needed)
 import test from 'node:test';
 import assert from 'node:assert';

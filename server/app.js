@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Banana Game backend (Fastify). This file only wires the parts together:
 //   config.js        constants                       validation.js    registration rules
 //   store.js         accounts + best scores          events.js        pub/sub bus + Server-Sent Events
@@ -7,7 +8,7 @@
 //   routes/admin.js  admin-only: players, login history, CSV export
 //   profile.js       stats + badge rules (pure)      routes/profile.js  profile page data, avatar
 //   routes/game.js   game endpoints                  routes/public.js leaderboard, event stream, public /api/v1
-// The Banana API call pattern follows the public docs; everything else was written with LLM help (Claude).
+// The Banana API call pattern follows the public docs; everything else was written with help from an AI coding agent.
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import session from '@fastify/session';

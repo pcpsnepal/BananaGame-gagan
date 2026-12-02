@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Core tests: Mastermind rules, scoring, timer, power-ups, registration, persistence.
 // The Banana API is scripted: each new code takes the next secret from this list.
 import assert from 'node:assert';

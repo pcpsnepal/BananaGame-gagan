@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Event bus (publish/subscribe) plus the Server-Sent Events hub that pushes updates to browsers.
 // Publishers (game logic) emit events; the subscribers below decide what to do. They do not know about each other.
 import { EventEmitter } from 'node:events';

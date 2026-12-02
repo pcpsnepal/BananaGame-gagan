@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 import { useEffect, useState } from 'react';
 import { startMusic, stopMusic, isPlaying, click } from './sound.js';
 
