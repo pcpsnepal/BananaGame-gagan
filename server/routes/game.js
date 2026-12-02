@@ -4,9 +4,11 @@ import { DIFF, CODE_LENGTH, LIVES, HINTS, SKIPS, MAX_REVEALS } from '../config.j
 import { requireLogin } from './auth.js';
 import { BADGES } from '../profile.js';
 import { scoreGuess } from '../game.js';
+import { lock, unlock } from '../serialise.js';
 
 export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) {
   const auth = { preHandler: requireLogin };
+  const play = { preHandler: requireLogin, onRequest: lock, onSend: unlock }; // routes that change the game: one request at a time per player
   const { limitMs, expired, view, settle, attemptsLeft } = game;
 
   // Start a new code: the secret is made of digits from the Banana API.
@@ -26,7 +28,7 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   // When a game ends, attach a motivational quote (external API with local fallback).
   const finish = async (result) => (result.over ? { ...result, quote: await getQuote() } : result);
 
-  app.post('/api/game', auth, async (req, reply) => {
+  app.post('/api/game', play, async (req, reply) => {
     const difficulty = req.body?.difficulty;
     if (!DIFF[difficulty]) return reply.code(400).send({ error: 'difficulty must be easy, normal or hard' });
     try {
@@ -39,7 +41,7 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   });
 
   // Current code (the same one after a page reload, so reloading cannot dodge the timer) or a new one.
-  app.get('/api/round', auth, async (req, reply) => {
+  app.get('/api/round', play, async (req, reply) => {
     let g = req.session.game;
     if (g && g.lives <= 0) g = req.session.game = null;
     if (!g) return reply.code(409).send({ error: 'no active game' });
@@ -78,7 +80,7 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   });
 
   // One guess: an array of CODE_LENGTH digits, or {timeout:true} when the browser's clock ran out.
-  app.post('/api/guess', auth, async (req, reply) => {
+  app.post('/api/guess', play, async (req, reply) => {
     const g = req.session.game;
     if (!g || g.secret == null) return reply.code(409).send({ error: 'no active code' });
     // The time limit is enforced here, not in the browser: a late guess counts as a timeout.
@@ -107,7 +109,7 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   });
 
   // Power-up: reveal one digit of the code (up to MAX_REVEALS). Halves the points for this code.
-  app.post('/api/hint', auth, async (req, reply) => {
+  app.post('/api/hint', play, async (req, reply) => {
     const g = req.session.game;
     if (!g || g.secret == null || expired(g)) return reply.code(409).send({ error: 'no active code' });
     if (g.hints <= 0 || g.revealed.length >= MAX_REVEALS) return reply.code(409).send({ error: 'no reveal available' });
@@ -119,7 +121,7 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   });
 
   // Power-up: swap the code for a new one, no life lost and the streak is kept.
-  app.post('/api/skip', auth, async (req, reply) => {
+  app.post('/api/skip', play, async (req, reply) => {
     const g = req.session.game;
     if (!g || g.secret == null || expired(g)) return reply.code(409).send({ error: 'no active code' });
     if (g.skips <= 0) return reply.code(409).send({ error: 'no skips left' });
