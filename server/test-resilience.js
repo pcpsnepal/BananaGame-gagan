@@ -1,6 +1,6 @@
 // Tests for external-service handling and the public API. No network: fetch is always injected.
 import assert from 'node:assert';
-import { createBananaClient } from './services/banana.js';
+import { createBananaClient, safeImage } from './services/banana.js';
 import { createQuoteClient, LOCAL_QUOTES } from './services/quotes.js';
 import { build } from './app.js';
 
@@ -16,6 +16,43 @@ let calls = 0;
 const live = createBananaClient({ now, fetchImpl: async () => { const k = ++calls; clock += 42; return { ok: true, json: async () => ({ question: 'u', solution: k % 10 }) }; } });
 const d1 = await live.getDigits(4);
 assert.deepEqual([d1.digits, d1.source, d1.latencyMs, calls], [[1, 2, 3, 4], 'live', 42, 4]); // 4 requests, one per digit
+
+// puzzle image links: kept when they are https on a Banana host, dropped otherwise (the digit still works)
+const withLink = (question) => createBananaClient({ fetchImpl: async () => ({ ok: true, json: async () => ({ question, solution: 4 }) }) });
+const good = await withLink('https://www.sanfoh.com/uob/banana/data/a.png').getDigits(2);
+assert.deepEqual([good.digits, good.images], [[4, 4], ['https://www.sanfoh.com/uob/banana/data/a.png', 'https://www.sanfoh.com/uob/banana/data/a.png']]);
+for (const bad of ['http://www.sanfoh.com/a.png', 'https://evil.example/a.png', 'https://sanfoh.com.evil.example/a.png', 'javascript:alert(1)', 'not a url', '', undefined]) {
+  assert.equal(safeImage(bad), null, String(bad));
+  assert.deepEqual((await withLink(bad).getDigits(1)).images, [null]);
+}
+// cached digits keep their puzzle link
+let okNow = true;
+const keep = createBananaClient({ fetchImpl: async () => { if (!okNow) throw new Error('down'); return { ok: true, json: async () => ({ question: 'https://www.sanfoh.com/k.png', solution: 8 }) }; } });
+await keep.getDigits(1);
+okNow = false;
+assert.deepEqual((await keep.getDigits(1)).images, ['https://www.sanfoh.com/k.png']);
+
+// puzzle pictures (getImage): only a PNG from a validated Banana link, no redirects, size capped, cached with a bound
+const png = (bytes = 8, type = 'image/png') => ({ ok: true, status: 200, headers: { get: () => type }, arrayBuffer: async () => new ArrayBuffer(bytes) });
+const pic = 'https://www.sanfoh.com/uob/banana/data/a.png';
+let imgCalls = 0, lastInit;
+const pics = createBananaClient({ cacheSize: 2, fetchImpl: async (url, init) => { imgCalls++; lastInit = init; return png(); } });
+const p1 = await pics.getImage(pic);
+assert.deepEqual([p1.type, p1.body.length, lastInit.redirect, imgCalls], ['image/png', 8, 'error', 1]); // a redirect would be refused
+await pics.getImage(pic);
+assert.equal(imgCalls, 1, 'a repeat is served from memory');
+for (const bad of ['http://www.sanfoh.com/a.png', 'https://evil.example/a.png', 'https://sanfoh.com.evil.example/a.png', 'not a url', '', undefined]) {
+  await assert.rejects(pics.getImage(bad), /not a Banana image link/, String(bad));
+}
+assert.equal(imgCalls, 1, 'a bad link never triggers a fetch');
+await assert.rejects(createBananaClient({ fetchImpl: async () => png(8, 'text/html') }).getImage(pic), /Banana image/); // not a PNG
+await assert.rejects(createBananaClient({ fetchImpl: async () => ({ ...png(), ok: false, status: 500 }) }).getImage(pic), /Banana image 500/);
+await assert.rejects(createBananaClient({ fetchImpl: async () => png(1_000_001) }).getImage(pic), /too large/);
+await assert.rejects(createBananaClient({ fetchImpl: async () => { throw new Error('down'); } }).getImage(pic), /down/);
+await pics.getImage('https://www.sanfoh.com/b.png');
+await pics.getImage('https://www.sanfoh.com/c.png'); // third picture evicts the oldest
+await pics.getImage(pic);
+assert.equal(imgCalls, 4, 'the picture cache is bounded');
 
 // the solution is a string in some responses: accepted when it is a digit
 assert.deepEqual((await createBananaClient({ fetchImpl: solutionResponse('7') }).getDigits(2)).digits, [7, 7]);
