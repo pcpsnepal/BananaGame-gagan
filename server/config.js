@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Game constants in one place.
 export const CODE_LENGTH = 4;
 export const LIVES = 3;

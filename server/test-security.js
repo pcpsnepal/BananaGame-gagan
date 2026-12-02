@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Security tests: CSRF, cross-site blocking, session timeout, login lockout, roles, login history, CSV safety.
 import assert from 'node:assert';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';

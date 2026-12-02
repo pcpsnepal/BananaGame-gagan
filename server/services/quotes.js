@@ -1,3 +1,5 @@
+// Written with help from an AI coding agent.
+// Third-party: quotes from the ZenQuotes API (https://zenquotes.io/), credited in the UI as their terms ask.
 // Motivational quotes from the ZenQuotes REST API (https://zenquotes.io), shown at the end of a game.
 // ZenQuotes asks users to credit it, so the UI shows the attribution. The free tier is rate limited, hence:
 //  - a short timeout so the player never waits long for a quote

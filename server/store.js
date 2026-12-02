@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Accounts and best scores, optionally persisted to a JSON file.
 // ponytail: whole-file JSON rewrite on each change; use a database if this grows.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

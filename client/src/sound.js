@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Sound, synthesised with the Web Audio API (no audio files, so nothing to license or attribute).
 //  - background music on the landing page (explicit toggle: browsers block audio until a user gesture)
 //  - short sound effects for game events (muted with the sound toggle; preference is remembered)

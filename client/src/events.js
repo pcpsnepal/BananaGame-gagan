@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Tiny publish/subscribe bus built on the browser's own EventTarget / CustomEvent.
 // Publishers announce what happened ("puzzle:completed"); subscribers decide what to do (sound, flash, ...).
 // Neither side knows about the other, which is what makes the design loosely coupled.

@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // A player's own profile: statistics, badges, avatar. Always the logged-in user's data, taken from the session.
 import { requireLogin } from './auth.js';
 import { AVATARS, profileView } from '../profile.js';

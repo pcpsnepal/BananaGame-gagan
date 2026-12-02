@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Tests for external-service handling and the public API. No network: fetch is always injected.
 import assert from 'node:assert';
 import { createBananaClient, safeImage } from './services/banana.js';

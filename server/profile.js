@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Player statistics and badges. Pure functions (no I/O) so the rules are easy to test.
 export const AVATARS = ['🍌', '🐵', '🦍', '🐒', '🍉', '🥥', '🌴', '🦜'];
 export const DEFAULT_AVATAR = AVATARS[0];

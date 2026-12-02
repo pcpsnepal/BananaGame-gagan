@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Read-only data: leaderboard + live event stream for the browser, and a public versioned JSON API for other apps.
 import { requireLogin } from './auth.js';
 

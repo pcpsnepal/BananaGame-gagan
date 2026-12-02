@@ -1,3 +1,4 @@
+// Written with help from an AI coding agent.
 // Statistics, badges and profile endpoints.
 import assert from 'node:assert';
 import { mkdtempSync, rmSync } from 'node:fs';
