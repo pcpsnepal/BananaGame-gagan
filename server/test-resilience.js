@@ -159,7 +159,8 @@ const scores = pub.json();
 assert.equal(pub.headers['access-control-allow-origin'], '*');
 assert.equal(scores.status, 'success');
 assert.deepEqual(Object.keys(scores.data[0]).sort(), ['avatar', 'best_score', 'games_played', 'player', 'rank', 'total_score']);
-assert.deepEqual([scores.data[0].rank, scores.data[0].player, scores.data[0].games_played], [1, 'Ann Lee', 1]);
+assert.deepEqual([scores.data[0].rank, scores.data[0].player, scores.data[0].games_played], [1, 'Ann L.', 1]); // first name + initial: the public API must not publish real full names
+assert.ok(!pub.body.includes('Lee'), 'the surname never appears in the public API');
 assert.ok(!/hash|password|\$2a|"ann"|session|secret/i.test(pub.body), 'no sensitive data in public API');
 const st = (await app.inject({ method: 'GET', url: '/api/v1/status' })).json();
 assert.equal(st.data.banana_api.circuit, 'closed');

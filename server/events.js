@@ -17,13 +17,13 @@ class SafeBus extends EventEmitter {
   }
 }
 
-export function createEvents(store) {
+export function createEvents(store, { streamMaxMs = Infinity } = {}) {
   const bus = new SafeBus();
-  const clients = new Set(); // open SSE responses
+  const clients = new Map(); // open SSE responses -> id of the session that opened them
 
   const broadcast = (event, data) => {
     const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    clients.forEach((c) => { try { c.write(msg); } catch { clients.delete(c); } }); // a connection that has gone away is dropped
+    for (const c of [...clients.keys()]) { try { c.write(msg); } catch { clients.delete(c); } } // a connection that has gone away is dropped
   };
 
   bus.on('score', ({ user, score }) => {
@@ -40,17 +40,26 @@ export function createEvents(store) {
   };
   bus.on('answer', ({ user, ...a }) => commit(user, applyAnswer(store.stats.get(user) ?? newStats(), a)));
   bus.on('game:over', ({ user, score }) => commit(user, applyGameOver(store.stats.get(user) ?? newStats(), score)));
-  bus.on('badge', ({ user, badge }) => broadcast('activity', { text: `🏅 ${store.nameOf(user)} earned ${BADGES[badge].name}` }));
-  bus.on('game:over', ({ user, score, difficulty }) => broadcast('activity', { text: `${store.nameOf(user)} finished a ${difficulty} game with ${score} pts` }));
-  bus.on('streak', ({ user, streak }) => broadcast('activity', { text: `🔥 ${store.nameOf(user)} is on a ${streak}-answer streak` }));
+  bus.on('badge', ({ user, badge }) => broadcast('activity', { text: `🏅 ${store.publicNameOf(user)} earned ${BADGES[badge].name}` }));
+  bus.on('game:over', ({ user, score, difficulty }) => broadcast('activity', { text: `${store.publicNameOf(user)} finished a ${difficulty} game with ${score} pts` }));
+  bus.on('streak', ({ user, streak }) => broadcast('activity', { text: `🔥 ${store.publicNameOf(user)} is on a ${streak}-answer streak` }));
 
   // Attach one browser connection to the stream.
   const subscribe = (req, reply) => {
     reply.hijack();
     reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    clients.add(reply.raw);
-    req.raw.on('close', () => clients.delete(reply.raw));
+    const raw = reply.raw;
+    clients.set(raw, req.session?.sessionId);
+    // A stream does not outlive the limit (the session timeout): the browser reconnects, and an expired session is refused then.
+    const timer = streamMaxMs === Infinity ? null : setTimeout(() => { clients.delete(raw); raw.end(); }, streamMaxMs);
+    timer?.unref();
+    req.raw.on('close', () => { clients.delete(raw); clearTimeout(timer); });
   };
 
-  return { bus, broadcast, subscribe };
+  // Close every stream a session opened (logout, new login, expiry): a dead session must stop receiving data.
+  const closeFor = (sessionId) => {
+    for (const [raw, id] of [...clients]) if (id === sessionId) { clients.delete(raw); raw.end(); }
+  };
+
+  return { bus, broadcast, subscribe, closeFor };
 }

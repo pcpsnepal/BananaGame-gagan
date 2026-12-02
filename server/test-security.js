@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import http from 'node:http';
 import { build } from './app.js';
 import { makeAdmin } from './make-admin.js';
 import { csvCell } from './routes/admin.js';
@@ -113,6 +114,31 @@ const flooded = await fl('POST', '/api/register', acct('Flood Four', 'flood4'));
 assert.equal(flooded.code, 429, 'the fourth account from the same address is refused');
 assert.ok(Number(flooded.headers['retry-after']) > 0);
 
+// --- behind a reverse proxy: the client address comes from X-Forwarded-For only when trustProxy is on ---
+const loginFrom = (a, ip) => a.inject({ method: 'POST', url: '/api/login', payload: { username: 'nobody', password: 'secret123' }, headers: { 'x-forwarded-for': ip } });
+const proxied = build({ banana, quotes, trustProxy: true, loginMaxFailures: 1 });
+assert.equal((await loginFrom(proxied, '10.0.0.1')).statusCode, 401);
+assert.equal((await loginFrom(proxied, '10.0.0.1')).statusCode, 429, 'the same client is locked out');
+assert.equal((await loginFrom(proxied, '10.0.0.2')).statusCode, 401, 'another client behind the proxy is not');
+const direct = build({ banana, quotes, loginMaxFailures: 1 }); // trustProxy off: the header is ignored
+assert.equal((await loginFrom(direct, '10.0.0.1')).statusCode, 401);
+assert.equal((await loginFrom(direct, '10.0.0.2')).statusCode, 429, 'a forged X-Forwarded-For cannot dodge the lockout');
+
+// --- logging out ends the open event stream (it used to keep pushing data to a logged-out browser) ---
+const live = build({ banana, quotes });
+await live.listen({ port: 0, host: '127.0.0.1' });
+const eve = await live.inject({ method: 'POST', url: '/api/register', payload: acct('Eve Open', 'eve') });
+const eveCookie = `${eve.cookies.at(-1).name}=${eve.cookies.at(-1).value}`;
+const streamClosed = new Promise((resolve) => {
+  http.get({ host: '127.0.0.1', port: live.server.address().port, path: '/api/events', headers: { cookie: eveCookie } }, (res) => {
+    res.on('data', () => {});
+    res.on('close', () => resolve(true));
+  });
+});
+await new Promise((r) => setTimeout(r, 150)); // the stream is open now
+await live.inject({ method: 'POST', url: '/api/logout', headers: { cookie: eveCookie, 'x-csrf-token': eve.json().csrfToken } });
+assert.equal(await Promise.race([streamClosed, new Promise((r) => setTimeout(() => r(false), 1500))]), true, 'logout closes the stream');
+
 // --- absolute session lifetime: staying active does not keep a session alive for ever ---
 const capped = build({ banana, quotes, sessionMaxMs: 400 }); // the 15-minute inactivity timeout stays at its default
 const cp = client(capped);
@@ -179,4 +205,4 @@ assert.equal(csvCell('a,b'), '"a,b"');
 assert.equal(csvCell(null), '');
 
 console.log('security ok');
-for (const a of [app, prod, short, lock, a1, a2]) await a.close();
+for (const a of [app, prod, short, lock, a1, a2, proxied, direct, live]) await a.close();

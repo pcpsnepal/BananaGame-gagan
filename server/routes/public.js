@@ -8,7 +8,7 @@ export function publicRoutes(app, { store, events, banana }) {
   app.get('/api/events', auth, (req, reply) => events.subscribe(req, reply));
 
   // ---- public API v1: lets another site or a mobile app read our data (we provide an API, not just consume one) ----
-  // Only display names and scores are exposed. Never login usernames, password hashes or sessions.
+  // Only short display names ("Ann L.") and scores are exposed. Never real full names, login usernames, password hashes or sessions.
   app.addHook('onSend', async (req, reply, payload) => {
     if (req.url.startsWith('/api/v1/')) reply.header('Access-Control-Allow-Origin', '*'); // read-only data, so any origin may fetch it
     return payload;
@@ -18,7 +18,7 @@ export function publicRoutes(app, { store, events, banana }) {
     status: 'success',
     data: [...store.best].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, bestScore], i) => ({
       rank: i + 1,
-      player: store.nameOf(key),
+      player: store.publicNameOf(key),
       avatar: store.avatarOf(key),
       best_score: bestScore,
       total_score: store.stats.get(key)?.total ?? 0,

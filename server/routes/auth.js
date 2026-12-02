@@ -21,7 +21,7 @@ export const requireRole = (store, role) => async (req, reply) => {
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 const clean = (s) => String(s).replace(/[^\w.@-]/g, '?').slice(0, 20); // safe to store in the login history
 
-export function authRoutes(app, { store, limiter, ipLimiter, registerLimiter }) {
+export function authRoutes(app, { store, events, limiter, ipLimiter, registerLimiter }) {
   const { users, save } = store;
   const identity = (req, key) => ({ user: key, name: users.get(key).name, avatar: store.avatarOf(key), role: store.roleOf(key), csrfToken: req.session.csrf });
 
@@ -39,6 +39,7 @@ export function authRoutes(app, { store, limiter, ipLimiter, registerLimiter }) 
     users.set(key, { username: username.trim(), name: name.trim(), hash, role: 'player', avatar: DEFAULT_AVATAR });
     registerLimiter.fail(req.ip); // the limiter counts events: this is one more account
     save();
+    events.closeFor(req.session.sessionId); // streams opened by the old session
     await req.session.regenerate();
     req.session.user = key;
     req.session.loginAt = Date.now(); // for the absolute session lifetime (security.js)
@@ -67,6 +68,7 @@ export function authRoutes(app, { store, limiter, ipLimiter, registerLimiter }) 
       return reply.code(401).send({ error: 'Wrong username or password' });
     }
     limiter.reset(attempt);
+    events.closeFor(req.session.sessionId);
     await req.session.regenerate(); // fresh session id: prevents session fixation
     req.session.user = key;
     req.session.loginAt = Date.now();
@@ -75,7 +77,7 @@ export function authRoutes(app, { store, limiter, ipLimiter, registerLimiter }) 
     return identity(req, key);
   });
 
-  app.post('/api/logout', async (req) => { await req.session.destroy(); return { ok: true }; });
+  app.post('/api/logout', async (req) => { events.closeFor(req.session.sessionId); await req.session.destroy(); return { ok: true }; });
 
   app.get('/api/me', async (req) => {
     const key = req.session.user;
