@@ -126,6 +126,21 @@ assert.ok(!/\$2[aby]\$/.test(readFileSync(f, 'utf8').replace(/"hash":"[^"]+"/g, 
 assert.ok(!csv.body.includes('$2a$'), 'CSV never contains password hashes');
 rmSync(dir, { recursive: true });
 
+// --- production must not run on the built-in development secret (anyone could forge a session cookie with it) ---
+const env = { NODE_ENV: process.env.NODE_ENV, SESSION_SECRET: process.env.SESSION_SECRET };
+const setEnv = (k, v) => (v === undefined ? delete process.env[k] : (process.env[k] = v));
+process.env.NODE_ENV = 'production';
+delete process.env.SESSION_SECRET;
+assert.throws(() => build({ banana, quotes }), /SESSION_SECRET/, 'production without a secret refuses to start');
+process.env.SESSION_SECRET = 'too-short';
+assert.throws(() => build({ banana, quotes }), /SESSION_SECRET/, 'a short secret is refused too');
+process.env.SESSION_SECRET = 'x'.repeat(32);
+await build({ banana, quotes }).close(); // a proper secret starts fine
+process.env.NODE_ENV = 'development';
+delete process.env.SESSION_SECRET;
+await build({ banana, quotes }).close(); // development keeps the convenient built-in secret
+setEnv('NODE_ENV', env.NODE_ENV); setEnv('SESSION_SECRET', env.SESSION_SECRET);
+
 // --- CSV formula injection ---
 assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
 assert.equal(csvCell('+1'), "'+1");

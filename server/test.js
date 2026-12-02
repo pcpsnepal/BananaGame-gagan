@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, validateRegistration } from './app.js';
 import { scoreGuess } from './game.js';
+import { DIFF, HINTS } from './config.js';
 
 const SECRETS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 0, 1, 2], [3, 3, 4, 4], [0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3]];
 function fakeBanana() {
@@ -95,6 +96,17 @@ openGate();
 assert.equal((await pending).statusCode, 200);
 const afterSlow = (await slowPic('GET', '/api/round')).body;
 assert.deepEqual([afterSlow.revealed.length, afterSlow.hints], [1, 1], 'the slow picture request did not write its old session back');
+
+// requests sent at the same moment must not beat the limits: the game state lives in the session, so two requests
+// that both read the old copy would each be accepted (the last one saved wins). Same player, one request after another.
+const burst = client(build({ banana: fakeBanana(), quotes }));
+await burst('POST', '/api/register', acct('Pam Lee', 'pam'));
+await burst('POST', '/api/game', { difficulty: 'hard' });
+const hints = await Promise.all(Array.from({ length: 10 }, () => burst('POST', '/api/hint')));
+assert.equal(hints.filter((r) => r.code === 200).length, HINTS, `only ${HINTS} reveals exist, however many are sent at once`);
+const guesses = await Promise.all(Array.from({ length: 20 }, () => burst('POST', '/api/guess', { guess: WRONG })));
+assert.equal(guesses.filter((r) => r.code === 200).length, DIFF.hard.attempts, 'a burst of guesses is counted one by one: attempts used up, the rest refused');
+assert.equal(guesses.filter((r) => r.body.done === true).length, 1, 'the round ends exactly once');
 
 // --- guesses ---
 for (const bad of [[1, 2, 3], [1, 2, 3, 4, 5], ['1', '2', '3', '4'], [10, 0, 0, 0], [-1, 0, 0, 0], [1.5, 0, 0, 0], 'abcd', null]) {

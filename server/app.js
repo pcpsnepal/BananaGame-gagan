@@ -41,9 +41,13 @@ export function build({
   const events = createEvents(store);
   const game = createGame({ timeLimitMs, bus: events.bus });
 
+  // The built-in secret is public (it is in this file), so production must bring its own or anyone could forge a session cookie.
+  const secret = process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === 'production' && !(secret?.length >= 32)) throw new Error('SESSION_SECRET (32+ characters) must be set in production');
+
   app.register(cookie);
   app.register(session, {
-    secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me-it-must-be-32+chars',
+    secret: secret || 'dev-only-secret-change-me-it-must-be-32+chars',
     cookie: { secure: secureCookies, httpOnly: true, sameSite: 'lax', maxAge: sessionTtlMs },
     saveUninitialized: false,
   });
