@@ -33,7 +33,7 @@ Open http://localhost:5173, create an account, pick a level and play. Type digit
 **Make an admin** (there is deliberately no way to become admin from the website): register normally, stop the server, run
 `cd server && npm run make-admin -- <username>`, then start it again. An "admin" link appears after the next login.
 
-**Tests:** `cd server && npm test` (four test files, no network needed: external services are injected) and `cd client && npm test`.
+**Tests:** `cd server && npm test` (five test files, no network needed: external services are injected) and `cd client && npm test`.
 
 **Configuration (environment variables)**
 
@@ -96,7 +96,7 @@ All state-changing requests from a logged-in user need the `X-CSRF-Token` header
 ### 2. Event-driven programming
 - **Browser events:** clicks, keyboard digits, form submit, `img onLoad`, timers (`setInterval` countdown, 5 s warning).
 - **Client pub/sub** (`events.js`): `emit('puzzle:completed')` is published once when a code ends; the sound effects, the green/red board animation and the game-over handling each subscribe on their own. Also `guess:submitted`, `time:warning`, `powerup:used`, `badge:earned`, `session:expired`.
-- **Server pub/sub** (`events.js`): the game rules emit `answer`, `score`, `streak`, `game:over`, `badge`; subscribers update statistics and badges, the leaderboard, and push to browsers over **Server-Sent Events**. The rules do not know who listens.
+- **Server pub/sub** (`events.js`): the game rules emit `answer`, `score`, `streak`, `game:over`, `badge`; subscribers update statistics and badges, the leaderboard, and push to browsers over **Server-Sent Events**. The rules do not know who listens. A subscriber that throws is logged and skipped, so it cannot break the answer being settled or the subscribers after it; a browser connection that has gone away is dropped. `test-events.js` covers the bus.
 - **Network failure handling:** fetch errors give a readable message; the event stream shows "reconnecting" and the browser retries by itself.
 - Alternatives: polling (simple, wasteful), WebSockets (two-way, more setup than needed for one-way updates).
 
@@ -109,7 +109,7 @@ All state-changing requests from a logged-in user need the `X-CSRF-Token` header
 - REST + JSON vs SOAP + XML: JSON parses natively in JavaScript and the data is simple; SOAP adds formal contracts and tooling that this project does not need.
 
 ### 4. Virtual identity and security
-- **Authentication:** bcrypt password hashes (never plain text), server-side sessions with an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production), session ID regenerated at login (session fixation), 15-minute inactivity timeout, login lockout after 5 failures, same response time for unknown users.
+- **Authentication:** bcrypt password hashes (never plain text), server-side sessions with an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production), session ID regenerated at login (session fixation), 15-minute inactivity timeout plus an 8-hour absolute lifetime (`sessionMaxMs`, so an active or stolen session cannot live for ever), login lockout after 5 failures per username and address and after 20 failures per address across all usernames (password spraying), same response time for unknown users.
 - **Authorisation (RBAC):** `player` and `admin`; the role is read from the stored account on every request and `/api/admin/*` returns 403 for players (401 for anonymous). Admin can only be granted offline with `npm run make-admin`.
 - **CSRF:** synchroniser token per session in `X-CSRF-Token`, plus an Origin allow-list; a forged cross-site request has the cookie but not the token.
 - **Other controls:** server-side validation of every input, password-strength meter (advisory), login history, CSV export protected against spreadsheet formula injection, no hashes or usernames in any API response, nosniff / frame / referrer headers.

@@ -94,6 +94,26 @@ assert.equal(lim.blocked('k'), true);
 t = 1001;
 assert.equal(lim.blocked('k'), false);
 
+// --- password spraying: one address trying many different usernames is stopped too (the pair limit alone never trips) ---
+const spray = build({ banana, quotes, loginMaxFailures: 2 }); // per-address limit defaults to 4x: 8 failures
+const sp = client(spray);
+for (let i = 0; i < 8; i++) assert.equal((await sp('POST', '/api/login', { username: `target${i}`, password: 'secret123' })).code, 401);
+const sprayed = await sp('POST', '/api/login', { username: 'target99', password: 'secret123' });
+assert.equal(sprayed.code, 429, 'the ninth username from the same address is refused');
+assert.ok(Number(sprayed.headers['retry-after']) > 0);
+
+// --- absolute session lifetime: staying active does not keep a session alive for ever ---
+const capped = build({ banana, quotes, sessionMaxMs: 400 }); // the 15-minute inactivity timeout stays at its default
+const cp = client(capped);
+await cp('POST', '/api/register', acct('Abe Busy', 'abe'));
+for (let i = 0; i < 6; i++) { // active every 100 ms, so never idle
+  await new Promise((r) => setTimeout(r, 100));
+  if (i < 2) assert.equal((await cp('GET', '/api/me')).body.user, 'abe', 'still inside the lifetime');
+}
+assert.equal((await cp('GET', '/api/me')).body.user, null, 'lifetime over: logged out although never idle');
+assert.equal((await cp('GET', '/api/round')).code, 401);
+assert.equal((await cp('POST', '/api/login', { username: 'abe', password: 'secret123' })).code, 200, 'logging in again starts a new session');
+
 // --- roles (RBAC) + login history + CSV ---
 const dir = mkdtempSync(join(tmpdir(), 'banana-sec-'));
 const f = join(dir, 'data.json');
