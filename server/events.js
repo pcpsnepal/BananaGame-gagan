@@ -4,13 +4,26 @@
 import { EventEmitter } from 'node:events';
 import { applyAnswer, applyGameOver, newStats, BADGES } from './profile.js';
 
+// A subscriber that throws is logged and skipped: it can neither break the code that published the event
+// (an answer being settled) nor stop the subscribers after it. Same for 'error', which keeps Node's default.
+class SafeBus extends EventEmitter {
+  emit(name, ...args) {
+    if (name === 'error') return super.emit(name, ...args);
+    const subscribers = this.rawListeners(name); // raw: a once() subscriber still removes itself
+    for (const fn of subscribers) {
+      try { fn.apply(this, args); } catch (err) { console.error(`'${String(name)}' subscriber failed:`, err); }
+    }
+    return subscribers.length > 0;
+  }
+}
+
 export function createEvents(store) {
-  const bus = new EventEmitter();
+  const bus = new SafeBus();
   const clients = new Set(); // open SSE responses
 
   const broadcast = (event, data) => {
     const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    clients.forEach((c) => c.write(msg));
+    clients.forEach((c) => { try { c.write(msg); } catch { clients.delete(c); } }); // a connection that has gone away is dropped
   };
 
   bus.on('score', ({ user, score }) => {

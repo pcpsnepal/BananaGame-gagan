@@ -32,7 +32,8 @@ export function build({
   dataFile = null, banana = createBananaClient(), quotes = createQuoteClient(),
   sessionTtlMs = 15 * 60 * 1000, // inactivity timeout: the cookie is renewed on every response, so it expires after 15 idle minutes
   secureCookies = process.env.NODE_ENV === 'production', // Secure cookies need HTTPS
-  loginMaxFailures = 5, loginWindowMs = 5 * 60 * 1000,
+  sessionMaxMs = 8 * 60 * 60 * 1000, // absolute lifetime: logged out this long after login even if never idle
+  loginMaxFailures = 5, ipMaxFailures = loginMaxFailures * 4, loginWindowMs = 5 * 60 * 1000, // per (address, username) pair; per address across all usernames
   // Where the web app is served from when that differs from the API (the Vite dev server). Set ALLOWED_ORIGINS in production.
   allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(','),
 } = {}) {
@@ -52,8 +53,12 @@ export function build({
     saveUninitialized: false,
   });
 
-  registerSecurity(app, { allowedOrigins });
-  authRoutes(app, { store, limiter: createLoginLimiter({ max: loginMaxFailures, windowMs: loginWindowMs }) });
+  registerSecurity(app, { allowedOrigins, sessionMaxMs });
+  authRoutes(app, {
+    store,
+    limiter: createLoginLimiter({ max: loginMaxFailures, windowMs: loginWindowMs }),
+    ipLimiter: createLoginLimiter({ max: ipMaxFailures, windowMs: loginWindowMs }),
+  });
   adminRoutes(app, { store });
   gameRoutes(app, { game, getDigits: banana.getDigits, getImage: banana.getImage, getQuote: quotes.getQuote, store });
   profileRoutes(app, { store });
