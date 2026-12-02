@@ -17,11 +17,14 @@ const safeEqual = (a, b) => {
 //     cookie, but it cannot read the token, so it cannot forge the header.
 //  3. Safe response headers.
 // SameSite=Lax on the session cookie is a second layer, not a replacement for the token.
-export function registerSecurity(app, { allowedOrigins = [], sessionMaxMs = Infinity } = {}) {
+export function registerSecurity(app, { allowedOrigins = [], sessionMaxMs = Infinity, onSessionEnd = () => {} } = {}) {
   // Absolute session lifetime: the inactivity timeout renews on every response, so an active (or stolen) session
   // would live for ever. Past the limit the session is replaced by an empty one, so the next request is logged out.
   app.addHook('preHandler', async (req) => {
-    if (req.session.user && !(Date.now() - (req.session.loginAt ?? 0) <= sessionMaxMs)) await req.session.regenerate();
+    if (req.session.user && !(Date.now() - (req.session.loginAt ?? 0) <= sessionMaxMs)) {
+      onSessionEnd(req.session.sessionId); // e.g. close its event streams
+      await req.session.regenerate();
+    }
   });
 
   app.addHook('preHandler', async (req, reply) => {

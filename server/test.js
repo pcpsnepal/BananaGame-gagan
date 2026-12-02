@@ -160,7 +160,7 @@ await call('GET', '/api/round');
 const over = await failRound();
 assert.deepEqual([over.lives, over.over], [0, true]);
 assert.equal((await call('GET', '/api/round')).code, 409); // a finished game is cleared
-assert.deepEqual((await call('GET', '/api/leaderboard')).body, [{ user: 'Ann Lee', avatar: '🍌', score: over.score }]);
+assert.deepEqual((await call('GET', '/api/leaderboard')).body, [{ user: 'Ann L.', avatar: '🍌', score: over.score }]); // other players see first name + initial
 
 // --- timer (50 ms limit): a late but correct guess is a timeout ---
 const slow = build({ timeLimitMs: 50, banana: fakeBanana(), quotes });

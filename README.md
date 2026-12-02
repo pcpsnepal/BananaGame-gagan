@@ -33,7 +33,7 @@ Open http://localhost:5173, create an account, pick a level and play. Type digit
 **Make an admin** (there is deliberately no way to become admin from the website): register normally, stop the server, run
 `cd server && npm run make-admin -- <username>`, then start it again. An "admin" link appears after the next login.
 
-**Tests:** `cd server && npm test` (five test files, no network needed: external services are injected) and `cd client && npm test`.
+**Tests:** `cd server && npm test` (six test files, no network needed: external services are injected) and `cd client && npm test`.
 
 **Configuration (environment variables)**
 
@@ -42,8 +42,9 @@ Open http://localhost:5173, create an account, pick a level and play. Type digit
 | `SESSION_SECRET` | dev value | Signs session cookies. Needs 32+ characters; with `NODE_ENV=production` the server refuses to start without it. |
 | `NODE_ENV=production` | | Marks cookies `Secure` (needs HTTPS) |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Web-app origins allowed to make state-changing requests |
+| `TRUST_PROXY` | off | Set to `true` behind a reverse proxy, so the login and sign-up limits use the real client address (`X-Forwarded-For`). Leave it off when the server is reached directly, or the header could be forged. |
 
-Accounts, scores, stats and login history are saved to `server/data.json` (gitignored). Game sessions are in memory.
+Accounts, scores, stats and login history are saved to `server/data.json` (gitignored). A save writes a temp file and renames it over the data file, so a crash cannot leave half a file. The login history keeps the last 200 attempts and drops failed ones first, so a flood of failures cannot erase a real login. Game sessions are in memory.
 
 ## Project structure
 
@@ -96,7 +97,7 @@ All state-changing requests from a logged-in user need the `X-CSRF-Token` header
 ### 2. Event-driven programming
 - **Browser events:** clicks, keyboard digits, form submit, `img onLoad`, timers (`setInterval` countdown, 5 s warning).
 - **Client pub/sub** (`events.js`): `emit('puzzle:completed')` is published once when a code ends; the sound effects, the green/red board animation and the game-over handling each subscribe on their own. Also `guess:submitted`, `time:warning`, `powerup:used`, `badge:earned`, `session:expired`.
-- **Server pub/sub** (`events.js`): the game rules emit `answer`, `score`, `streak`, `game:over`, `badge`; subscribers update statistics and badges, the leaderboard, and push to browsers over **Server-Sent Events**. The rules do not know who listens. A subscriber that throws is logged and skipped, so it cannot break the answer being settled or the subscribers after it; a browser connection that has gone away is dropped. `test-events.js` covers the bus.
+- **Server pub/sub** (`events.js`): the game rules emit `answer`, `score`, `streak`, `game:over`, `badge`; subscribers update statistics and badges, the leaderboard, and push to browsers over **Server-Sent Events**. The rules do not know who listens. A subscriber that throws is logged and skipped, so it cannot break the answer being settled or the subscribers after it; a browser connection that has gone away is dropped. Event streams are closed when their session logs out, logs in again or hits the absolute lifetime, and no stream lives longer than the 15-minute session timeout (the browser reconnects, and an expired session is refused then). `test-events.js` covers the bus.
 - **Network failure handling:** fetch errors give a readable message; the event stream shows "reconnecting" and the browser retries by itself.
 - Alternatives: polling (simple, wasteful), WebSockets (two-way, more setup than needed for one-way updates).
 
@@ -105,7 +106,7 @@ All state-changing requests from a logged-in user need the `X-CSRF-Token` header
 - **Pitfall found while adding the pictures:** `@fastify/session` saves the session on every response, so a slow request writes back the copy it loaded at the start. The picture route can take a second (it downloads), so a reveal or a guess made meanwhile was undone. The route now reads what it needs and drops its copy of the session; `test.js` has a regression test (slow download plus a reveal in between) that failed before the fix.
 - **Parallel requests:** the same race let a script send many guesses at once and have them counted as one, beating the attempt limit. Routes that change the game now go through a per-session queue (`server/serialise.js`): one request at a time per session, and the session is reloaded before each one runs. It holds inside one server process; several servers would need a shared session store. `test.js` fires 10 reveals and 20 guesses together and expects exactly the allowed number.
 - **Resilience:** request timeouts, response validation, a 40-digit cache used when the API fails (a code can be made of live and cached digits), a circuit breaker (3 failures, 30 s cooldown), a 60 s quote cache and local fallback quotes. Latency is measured and shown. `npm test` proves each behaviour with a fake `fetch`.
-- **Provides** an API: `/api/v1/scores` and `/api/v1/status` return JSON for any other site or app, CORS enabled, versioned, and exposing only display names and scores.
+- **Provides** an API: `/api/v1/scores` and `/api/v1/status` return JSON for any other site or app, CORS enabled, versioned, and exposing only short display names ("Ann L.", first name and last initial, never the full real name) and scores. Players see each other the same way on the leaderboard and activity feed.
 - REST + JSON vs SOAP + XML: JSON parses natively in JavaScript and the data is simple; SOAP adds formal contracts and tooling that this project does not need.
 
 ### 4. Virtual identity and security

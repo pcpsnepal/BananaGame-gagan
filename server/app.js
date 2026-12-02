@@ -37,10 +37,13 @@ export function build({
   registerMax = 10, registerWindowMs = 60 * 60 * 1000, // new accounts per address per hour
   // Where the web app is served from when that differs from the API (the Vite dev server). Set ALLOWED_ORIGINS in production.
   allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(','),
+  // Behind a reverse proxy, set TRUST_PROXY=true so the client address (for the login and sign-up limits) comes from X-Forwarded-For.
+  // Leave it off when the server is reached directly: the header could then be forged.
+  trustProxy = process.env.TRUST_PROXY === 'true',
 } = {}) {
-  const app = Fastify();
+  const app = Fastify({ trustProxy });
   const store = createStore(dataFile);
-  const events = createEvents(store);
+  const events = createEvents(store, { streamMaxMs: sessionTtlMs });
   const game = createGame({ timeLimitMs, bus: events.bus });
 
   // The built-in secret is public (it is in this file), so production must bring its own or anyone could forge a session cookie.
@@ -54,9 +57,10 @@ export function build({
     saveUninitialized: false,
   });
 
-  registerSecurity(app, { allowedOrigins, sessionMaxMs });
+  registerSecurity(app, { allowedOrigins, sessionMaxMs, onSessionEnd: events.closeFor });
   authRoutes(app, {
     store,
+    events,
     limiter: createLoginLimiter({ max: loginMaxFailures, windowMs: loginWindowMs }),
     ipLimiter: createLoginLimiter({ max: ipMaxFailures, windowMs: loginWindowMs }),
     registerLimiter: createLoginLimiter({ max: registerMax, windowMs: registerWindowMs }),
