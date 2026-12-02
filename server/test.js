@@ -108,6 +108,16 @@ const guesses = await Promise.all(Array.from({ length: 20 }, () => burst('POST',
 assert.equal(guesses.filter((r) => r.code === 200).length, DIFF.hard.attempts, 'a burst of guesses is counted one by one: attempts used up, the rest refused');
 assert.equal(guesses.filter((r) => r.body.done === true).length, 1, 'the round ends exactly once');
 
+// --- a player can only start so many codes per hour: a solver script cannot farm the leaderboard without limit ---
+const farm = client(build({ banana: fakeBanana(), quotes, codesPerHour: 3 }));
+await farm('POST', '/api/register', acct('Fay Lee', 'fay'));
+for (let i = 0; i < 3; i++) assert.equal((await farm('POST', '/api/game', { difficulty: 'easy' })).code, 200);
+assert.equal((await farm('POST', '/api/skip')).code, 429, 'a skip needs a new code too');
+const capped = await farm('POST', '/api/game', { difficulty: 'easy' });
+assert.equal(capped.code, 429, 'the fourth code in the hour is refused');
+assert.match(capped.body.error, /try again/i);
+assert.equal((await farm('GET', '/api/round')).code, 200, 'the code already being played is still there');
+
 // --- guesses ---
 for (const bad of [[1, 2, 3], [1, 2, 3, 4, 5], ['1', '2', '3', '4'], [10, 0, 0, 0], [-1, 0, 0, 0], [1.5, 0, 0, 0], 'abcd', null]) {
   assert.equal((await call('POST', '/api/guess', { guess: bad })).code, 400, JSON.stringify(bad));

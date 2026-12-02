@@ -6,7 +6,7 @@ import { BADGES } from '../profile.js';
 import { scoreGuess } from '../game.js';
 import { lock, unlock } from '../serialise.js';
 
-export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) {
+export function gameRoutes(app, { game, getDigits, getImage, getQuote, store, codeLimiter }) {
   const auth = { preHandler: requireLogin };
   const play = { preHandler: requireLogin, onRequest: lock, onSend: unlock }; // routes that change the game: one request at a time per player
   const { limitMs, expired, view, settle, attemptsLeft } = game;
@@ -17,6 +17,16 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
     return { ...g, secret: c.digits, images: c.images ?? [], api: { source: c.source, latencyMs: c.latencyMs }, history: [], revealed: [], hinted: false, issuedAt: Date.now() };
   }
   const unavailable = (reply) => reply.code(502).send({ error: 'Banana API unavailable' });
+  // Hourly allowance of new codes per player: a person never reaches it, a solver script farming the leaderboard does.
+  // Returns true (and answers 429) when the player has used it up; counted() records one more code.
+  const overCap = (req, reply) => {
+    const user = req.session.user;
+    if (!codeLimiter.blocked(user)) return false;
+    const wait = codeLimiter.retryAfterSec(user);
+    reply.code(429).header('Retry-After', wait).send({ error: `You have played a lot of codes. Try again in ${Math.ceil(wait / 60)} minute(s).` });
+    return true;
+  };
+  const counted = (req) => codeLimiter.fail(req.session.user); // the limiter counts events
 
   // Settle a code, then tell the player about badges it earned (stats are updated synchronously by the event subscribers).
   function settleAndAward(user, g, solved, timedOut) {
@@ -31,8 +41,10 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
   app.post('/api/game', play, async (req, reply) => {
     const difficulty = req.body?.difficulty;
     if (!DIFF[difficulty]) return reply.code(400).send({ error: 'difficulty must be easy, normal or hard' });
+    if (overCap(req, reply)) return reply;
     try {
       const g = await withCode({ difficulty, lives: LIVES, score: 0, streak: 0, bestStreak: 0, hints: HINTS, skips: SKIPS });
+      counted(req);
       req.session.game = g;
       return view(g);
     } catch {
@@ -51,11 +63,13 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
       req.session.game = next;
       return { result: await finish(result) };
     }
+    if (overCap(req, reply)) return reply;
     try {
       g = await withCode(g);
     } catch {
       return unavailable(reply);
     }
+    counted(req);
     req.session.game = g;
     return view(g);
   });
@@ -125,8 +139,10 @@ export function gameRoutes(app, { game, getDigits, getImage, getQuote, store }) 
     const g = req.session.game;
     if (!g || g.secret == null || expired(g)) return reply.code(409).send({ error: 'no active code' });
     if (g.skips <= 0) return reply.code(409).send({ error: 'no skips left' });
+    if (overCap(req, reply)) return reply;
     try {
       const n = await withCode({ ...g, skips: g.skips - 1 });
+      counted(req);
       req.session.game = n;
       return view(n);
     } catch {

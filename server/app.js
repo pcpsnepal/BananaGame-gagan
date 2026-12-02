@@ -35,6 +35,7 @@ export function build({
   sessionMaxMs = 8 * 60 * 60 * 1000, // absolute lifetime: logged out this long after login even if never idle
   loginMaxFailures = 5, ipMaxFailures = loginMaxFailures * 4, loginWindowMs = 5 * 60 * 1000, // per (address, username) pair; per address across all usernames
   registerMax = 10, registerWindowMs = 60 * 60 * 1000, // new accounts per address per hour
+  codesPerHour = 60, // new codes one player may start per hour (anti-farming)
   // Where the web app is served from when that differs from the API (the Vite dev server). Set ALLOWED_ORIGINS in production.
   allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(','),
   // Behind a reverse proxy, set TRUST_PROXY=true so the client address (for the login and sign-up limits) comes from X-Forwarded-For.
@@ -66,7 +67,7 @@ export function build({
     registerLimiter: createLoginLimiter({ max: registerMax, windowMs: registerWindowMs }),
   });
   adminRoutes(app, { store });
-  gameRoutes(app, { game, getDigits: banana.getDigits, getImage: banana.getImage, getQuote: quotes.getQuote, store });
+  gameRoutes(app, { game, getDigits: banana.getDigits, getImage: banana.getImage, getQuote: quotes.getQuote, store, codeLimiter: createLoginLimiter({ max: codesPerHour, windowMs: 60 * 60 * 1000 }) });
   profileRoutes(app, { store });
   publicRoutes(app, { store, events, banana });
 
