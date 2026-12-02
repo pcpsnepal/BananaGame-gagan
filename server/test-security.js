@@ -102,6 +102,17 @@ const sprayed = await sp('POST', '/api/login', { username: 'target99', password:
 assert.equal(sprayed.code, 429, 'the ninth username from the same address is refused');
 assert.ok(Number(sprayed.headers['retry-after']) > 0);
 
+// --- account flooding: one address cannot create accounts without limit (each one costs a bcrypt hash and a stored record) ---
+const flood = build({ banana, quotes, registerMax: 3 });
+const fl = (...args) => client(flood)(...args); // a new browser each time: no logged-in session, so no CSRF token needed
+const floodUser = (i) => fl('POST', '/api/register', acct(`Flood ${'ABC'[i]}`, `flood${i}`));
+for (let i = 0; i < 2; i++) assert.equal((await floodUser(i)).code, 200);
+assert.equal((await fl('POST', '/api/register', { name: '', username: '', password: '' })).code, 400); // invalid: creates nothing
+assert.equal((await floodUser(2)).code, 200, 'the invalid request did not use up one of the three');
+const flooded = await fl('POST', '/api/register', acct('Flood Four', 'flood4'));
+assert.equal(flooded.code, 429, 'the fourth account from the same address is refused');
+assert.ok(Number(flooded.headers['retry-after']) > 0);
+
 // --- absolute session lifetime: staying active does not keep a session alive for ever ---
 const capped = build({ banana, quotes, sessionMaxMs: 400 }); // the 15-minute inactivity timeout stays at its default
 const cp = client(capped);

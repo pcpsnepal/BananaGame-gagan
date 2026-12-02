@@ -200,6 +200,23 @@ const bad = await call('POST', '/api/register', { ...ok, confirm: 'nope' });
 assert.deepEqual([bad.code, Object.keys(bad.body.fields)], [400, ['confirm']]);
 const dup = await call('POST', '/api/register', { ...ok, username: 'ANN' }); // usernames are case-insensitive
 assert.deepEqual([dup.code, Object.keys(dup.body.fields)], [409, ['username']]);
+// fields that are not text (JSON arrays, objects, numbers) are validation errors, never a server crash
+for (const field of ['name', 'username', 'password', 'confirm']) {
+  for (const value of [['x'], { a: 1 }, 12345678, true]) {
+    const r = await call('POST', '/api/register', { ...ok, [field]: value });
+    assert.equal(r.code, 400, `${field} = ${JSON.stringify(value)}`);
+  }
+}
+assert.equal((await app.inject({ method: 'POST', url: '/api/register', payload: 'null', headers: { 'content-type': 'application/json' } })).statusCode, 400);
+// two registrations of one username at the same moment: one wins, the other is told it is taken, and the winner's password is unchanged
+const [racerA, racerB] = [client(app), client(app)];
+const [raceA, raceB] = await Promise.all([
+  racerA('POST', '/api/register', { name: 'Race One', username: 'racer', password: 'firstpass1', confirm: 'firstpass1' }),
+  racerB('POST', '/api/register', { name: 'Race Two', username: 'racer', password: 'secondpass2', confirm: 'secondpass2' }),
+]);
+assert.deepEqual([raceA.code, raceB.code].sort(), [200, 409]);
+const winnerPassword = raceA.code === 200 ? 'firstpass1' : 'secondpass2';
+assert.equal((await client(app)('POST', '/api/login', { username: 'racer', password: winnerPassword })).code, 200, 'the winner can still log in');
 assert.equal((await call('POST', '/api/login', { username: ' Ann ', password: 'secret123' })).body.name, 'Ann Lee');
 assert.equal((await call('POST', '/api/login', { username: 'ann', password: 'wrongpass1' })).code, 401);
 

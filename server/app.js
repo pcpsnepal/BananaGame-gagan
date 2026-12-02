@@ -34,6 +34,7 @@ export function build({
   secureCookies = process.env.NODE_ENV === 'production', // Secure cookies need HTTPS
   sessionMaxMs = 8 * 60 * 60 * 1000, // absolute lifetime: logged out this long after login even if never idle
   loginMaxFailures = 5, ipMaxFailures = loginMaxFailures * 4, loginWindowMs = 5 * 60 * 1000, // per (address, username) pair; per address across all usernames
+  registerMax = 10, registerWindowMs = 60 * 60 * 1000, // new accounts per address per hour
   // Where the web app is served from when that differs from the API (the Vite dev server). Set ALLOWED_ORIGINS in production.
   allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(','),
 } = {}) {
@@ -58,6 +59,7 @@ export function build({
     store,
     limiter: createLoginLimiter({ max: loginMaxFailures, windowMs: loginWindowMs }),
     ipLimiter: createLoginLimiter({ max: ipMaxFailures, windowMs: loginWindowMs }),
+    registerLimiter: createLoginLimiter({ max: registerMax, windowMs: registerWindowMs }),
   });
   adminRoutes(app, { store });
   gameRoutes(app, { game, getDigits: banana.getDigits, getImage: banana.getImage, getQuote: quotes.getQuote, store });
