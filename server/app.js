@@ -29,7 +29,7 @@ export { validateRegistration } from './validation.js';
 // banana / quotes can be injected (tests do) so external services are never needed to run the suite.
 export function build({
   timeLimitMs = null, // null: use each level's own time limit (tests pass a tiny value)
-  dataFile = null, banana = createBananaClient(), quotes = createQuoteClient(),
+  dataFile = null, importFrom = null, banana = createBananaClient(), quotes = createQuoteClient(), // dataFile: SQLite file (null: in memory); importFrom: old JSON file to import once
   sessionTtlMs = 15 * 60 * 1000, // inactivity timeout: the cookie is renewed on every response, so it expires after 15 idle minutes
   secureCookies = process.env.NODE_ENV === 'production', // Secure cookies need HTTPS
   sessionMaxMs = 8 * 60 * 60 * 1000, // absolute lifetime: logged out this long after login even if never idle
@@ -43,7 +43,7 @@ export function build({
   trustProxy = process.env.TRUST_PROXY === 'true',
 } = {}) {
   const app = Fastify({ trustProxy });
-  const store = createStore(dataFile);
+  const store = createStore(dataFile, { importFrom });
   const events = createEvents(store, { streamMaxMs: sessionTtlMs });
   const game = createGame({ timeLimitMs, bus: events.bus });
 

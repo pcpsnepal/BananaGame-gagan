@@ -1,10 +1,11 @@
 // Written with help from an AI coding agent.
 // Security tests: CSRF, cross-site blocking, session timeout, login lockout, roles, login history, CSV safety.
 import assert from 'node:assert';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { build } from './app.js';
 import { makeAdmin } from './make-admin.js';
 import { csvCell } from './routes/admin.js';
@@ -153,7 +154,7 @@ assert.equal((await cp('POST', '/api/login', { username: 'abe', password: 'secre
 
 // --- roles (RBAC) + login history + CSV ---
 const dir = mkdtempSync(join(tmpdir(), 'banana-sec-'));
-const f = join(dir, 'data.json');
+const f = join(dir, 'data.db');
 const a1 = build({ banana, quotes, dataFile: f });
 const p = client(a1);
 await p('POST', '/api/register', acct('Root Boss', 'root'));
@@ -179,7 +180,11 @@ assert.ok(dash.body.history.some((e) => e.username === 'root' && e.success === t
 const csv = await admin('GET', '/api/admin/export.csv');
 assert.match(csv.headers['content-type'], /text\/csv/);
 assert.match(csv.body, /^name,username,role,best_score,total_score,games_played,last_login\n/);
-assert.ok(!/\$2[aby]\$/.test(readFileSync(f, 'utf8').replace(/"hash":"[^"]+"/g, ''))); // sanity: hashes only live in the hash field
+const saved = new DatabaseSync(f); // sanity: hashes only live in users.hash, and every stored password is a bcrypt hash
+const elsewhere = [...saved.prepare('SELECT data FROM stats').all(), ...saved.prepare('SELECT username, ip, note FROM login_history').all()].flatMap(Object.values);
+assert.ok(!elsewhere.some((v) => /\$2[aby]\$/.test(String(v))));
+assert.ok(saved.prepare('SELECT hash FROM users').all().every((r) => /^\$2[aby]\$/.test(r.hash)));
+saved.close();
 assert.ok(!csv.body.includes('$2a$'), 'CSV never contains password hashes');
 rmSync(dir, { recursive: true });
 

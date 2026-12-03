@@ -232,7 +232,7 @@ assert.equal((await call('POST', '/api/login', { username: 'ann', password: 'wro
 
 // --- persistence: a new app instance on the same file still knows the account ---
 const dir = mkdtempSync(join(tmpdir(), 'banana-'));
-const f = join(dir, 'data.json');
+const f = join(dir, 'data.db');
 await build({ dataFile: f, banana, quotes }).inject({ method: 'POST', url: '/api/register', payload: ok });
 const li = await build({ dataFile: f, banana, quotes }).inject({ method: 'POST', url: '/api/login', payload: { username: 'cy.dee', password: 'abcdef12' } });
 assert.equal(li.statusCode, 200);

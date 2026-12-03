@@ -8,14 +8,13 @@ export function makeAdmin(dataFile, username) {
   const key = String(username).trim().toLowerCase();
   const u = store.users.get(key);
   if (!u) throw new Error(`no such user: ${username}`);
-  u.role = 'admin';
-  store.save();
+  store.users.set(key, { ...u, role: 'admin' }); // set() saves to the database
   return key;
 }
 
 if (process.argv[1].endsWith('make-admin.js')) {
   try {
-    console.log(`${makeAdmin(new URL('./data.json', import.meta.url).pathname, process.argv[2] ?? '')} is now an admin`);
+    console.log(`${makeAdmin(new URL('./data.db', import.meta.url).pathname, process.argv[2] ?? '')} is now an admin`);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

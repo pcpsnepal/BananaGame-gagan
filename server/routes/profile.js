@@ -16,8 +16,7 @@ export function profileRoutes(app, { store }) {
   app.post('/api/profile', auth, async (req, reply) => {
     const { avatar } = req.body ?? {};
     if (!AVATARS.includes(avatar)) return reply.code(400).send({ error: 'unknown avatar' });
-    store.users.get(req.session.user).avatar = avatar;
-    store.save();
+    store.users.set(req.session.user, { ...store.users.get(req.session.user), avatar }); // set() saves to the database
     return { avatar };
   });
 }
