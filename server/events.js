@@ -28,14 +28,12 @@ export function createEvents(store, { streamMaxMs = Infinity } = {}) {
 
   bus.on('score', ({ user, score }) => {
     if (score <= (store.best.get(user) || 0)) return;
-    store.best.set(user, score);
-    store.save();
+    store.best.set(user, score); // saved to the database by the store
     broadcast('leaderboard', store.top());
   });
-  // Statistics and badges: update, save, and announce any badge that was just earned.
+  // Statistics and badges: update (the store saves to the database), and announce any badge that was just earned.
   const commit = (user, { stats, earned }) => {
     store.stats.set(user, stats);
-    store.save();
     earned.forEach((badge) => bus.emit('badge', { user, badge }));
   };
   bus.on('answer', ({ user, ...a }) => commit(user, applyAnswer(store.stats.get(user) ?? newStats(), a)));

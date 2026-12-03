@@ -44,7 +44,7 @@ Open http://localhost:5173, create an account, pick a level and play. Type digit
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Web-app origins allowed to make state-changing requests |
 | `TRUST_PROXY` | off | Set to `true` behind a reverse proxy, so the login and sign-up limits use the real client address (`X-Forwarded-For`). Leave it off when the server is reached directly, or the header could be forged. |
 
-Accounts, scores, stats and login history are saved to `server/data.json` (gitignored). A save writes a temp file and renames it over the data file, so a crash cannot leave half a file. The login history keeps the last 200 attempts and drops failed ones first, so a flood of failures cannot erase a real login. Game sessions are in memory.
+Accounts, scores, stats and login history are stored in **SQLite** (`server/data.db`, gitignored), using Node's built-in `node:sqlite`, so there is no database server to install. Four tables: `users` (lowercase username as primary key, bcrypt hash, role limited to `player`/`admin` by a CHECK constraint), `best` and `stats` (each linked to `users` by a foreign key, so the database refuses a score for an account that does not exist), and `login_history`. The app keeps the same data in memory for fast reads; every change is written to the database first, so a change the database refuses never reaches memory, and a restart reads everything back. The login history keeps the last 200 attempts and drops failed ones first, so a flood of failures cannot erase a real login. An old `data.json` from the earlier JSON-file version is imported once, on the first start, into an empty database. Game sessions are in memory. Node 22 calls `node:sqlite` experimental, so the npm scripts hide that warning.
 
 ## Project structure
 
@@ -52,7 +52,7 @@ Accounts, scores, stats and login history are saved to `server/data.json` (gitig
 server/
   app.js            wires everything together (no logic)
   config.js         game constants            validation.js   registration rules
-  store.js          accounts, scores, stats   profile.js       stats + badge rules (pure functions)
+  store.js          SQLite: accounts, scores  profile.js       stats + badge rules (pure functions)
   events.js         server pub/sub + SSE      game.js         timing and scoring rules
   security.js       CSRF, origin check, headers, login limiter
   services/         banana.js (timeout, cache, circuit breaker) · quotes.js (ZenQuotes) · http.js
@@ -118,7 +118,7 @@ All state-changing requests from a logged-in user need the `X-CSRF-Token` header
 
 ## Not implemented
 
-Two-factor authentication, a daily challenge, a real database (JSON file instead), HTTPS termination (use a reverse proxy).
+Two-factor authentication, a daily challenge, a database server (SQLite in one file instead; fine for one server process), HTTPS termination (use a reverse proxy).
 
 ## Code from others / acknowledgements
 

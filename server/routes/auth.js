@@ -22,7 +22,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 const clean = (s) => String(s).replace(/[^\w.@-]/g, '?').slice(0, 20); // safe to store in the login history
 
 export function authRoutes(app, { store, events, limiter, ipLimiter, registerLimiter }) {
-  const { users, save } = store;
+  const { users } = store;
   const identity = (req, key) => ({ user: key, name: users.get(key).name, avatar: store.avatarOf(key), role: store.roleOf(key), csrfToken: req.session.csrf });
 
   app.post('/api/register', async (req, reply) => {
@@ -38,7 +38,6 @@ export function authRoutes(app, { store, events, limiter, ipLimiter, registerLim
     if (users.has(key)) return reply.code(409).send({ error: 'That username is taken', fields: { username: 'That username is taken' } });
     users.set(key, { username: username.trim(), name: name.trim(), hash, role: 'player', avatar: DEFAULT_AVATAR });
     registerLimiter.fail(req.ip); // the limiter counts events: this is one more account
-    save();
     events.closeFor(req.session.sessionId); // streams opened by the old session
     await req.session.regenerate();
     req.session.user = key;

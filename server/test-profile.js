@@ -34,7 +34,7 @@ assert.deepEqual(profileView(tenth.stats, 0).badges.filter((b) => b.earned).map(
 const banana = { getDigits: async (n) => ({ digits: Array(n).fill(7), source: 'live', latencyMs: 5 }), stats: () => ({}) };
 const quotes = { getQuote: async () => ({ text: 'q', author: 'a', source: 'local' }) };
 const dir = mkdtempSync(join(tmpdir(), 'banana-prof-'));
-const file = join(dir, 'data.json');
+const file = join(dir, 'data.db');
 const app = build({ banana, quotes, dataFile: file });
 let cookie = '', csrf = '';
 const call = async (method, url, payload) => {
@@ -84,10 +84,10 @@ const p2 = (await again.inject({ method: 'GET', url: '/api/profile', headers: { 
 assert.deepEqual([p2.games_played, p2.avatar, p2.badges.filter((b) => b.earned).length], [1, AVATARS[3], 2]);
 assert.match(p2.last_login ?? '', /^\d{4}-/); // the previous login (registration) is shown, not this one
 
-// an old data file (stats saved before badges existed) still loads, with the new fields filled in
+// an old JSON data file (stats saved before badges existed) is imported, with the new fields filled in
 const old = join(dir, 'old.json');
 writeFileSync(old, JSON.stringify({ users: [['ann', { username: 'ann', name: 'Ann', hash: 'x' }]], best: [['ann', 40]], stats: [['ann', { games: 3, total: 90 }]] }));
-const loaded = createStore(old);
+const loaded = createStore(join(dir, 'old.db'), { importFrom: old });
 assert.deepEqual(loaded.stats.get('ann'), { ...newStats(), games: 3, total: 90 });
 assert.equal(loaded.avatarOf('ann'), '🍌'); // accounts without an avatar get the default
 assert.equal(loaded.roleOf('ann'), 'player');
